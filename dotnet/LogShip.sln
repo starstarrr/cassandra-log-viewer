@@ -1,0 +1,50 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{863C3ADA-31FD-45B8-8B7A-EB486C60096A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogShip.Contracts", "src\LogShip.Contracts\LogShip.Contracts.csproj", "{AD56D48E-5DC6-409C-93A1-34989D827208}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogShip.Agent", "src\LogShip.Agent\LogShip.Agent.csproj", "{045CA711-3174-4EF4-8539-71471CC1F406}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogShip.Ingest", "src\LogShip.Ingest\LogShip.Ingest.csproj", "{39A00DA2-1205-4BC7-B19B-4A71B6C0D20F}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{FF22F90D-1795-414F-B5BD-D3F07B0F29A2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LogShip.Tests", "tests\LogShip.Tests\LogShip.Tests.csproj", "{E2BAE528-7155-4D4F-AB7D-86988651F037}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AD56D48E-5DC6-409C-93A1-34989D827208}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AD56D48E-5DC6-409C-93A1-34989D827208}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AD56D48E-5DC6-409C-93A1-34989D827208}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AD56D48E-5DC6-409C-93A1-34989D827208}.Release|Any CPU.Build.0 = Release|Any CPU
+		{045CA711-3174-4EF4-8539-71471CC1F406}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{045CA711-3174-4EF4-8539-71471CC1F406}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{045CA711-3174-4EF4-8539-71471CC1F406}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{045CA711-3174-4EF4-8539-71471CC1F406}.Release|Any CPU.Build.0 = Release|Any CPU
+		{39A00DA2-1205-4BC7-B19B-4A71B6C0D20F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39A00DA2-1205-4BC7-B19B-4A71B6C0D20F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39A00DA2-1205-4BC7-B19B-4A71B6C0D20F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39A00DA2-1205-4BC7-B19B-4A71B6C0D20F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E2BAE528-7155-4D4F-AB7D-86988651F037}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E2BAE528-7155-4D4F-AB7D-86988651F037}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E2BAE528-7155-4D4F-AB7D-86988651F037}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E2BAE528-7155-4D4F-AB7D-86988651F037}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{AD56D48E-5DC6-409C-93A1-34989D827208} = {863C3ADA-31FD-45B8-8B7A-EB486C60096A}
+		{045CA711-3174-4EF4-8539-71471CC1F406} = {863C3ADA-31FD-45B8-8B7A-EB486C60096A}
+		{39A00DA2-1205-4BC7-B19B-4A71B6C0D20F} = {863C3ADA-31FD-45B8-8B7A-EB486C60096A}
+		{E2BAE528-7155-4D4F-AB7D-86988651F037} = {FF22F90D-1795-414F-B5BD-D3F07B0F29A2}
+	EndGlobalSection
+EndGlobal

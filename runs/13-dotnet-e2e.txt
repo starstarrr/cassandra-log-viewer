@@ -1,0 +1,13 @@
+# dotnet/tools/e2e.sh, 2026-12-08, MacBook Air M2 8 GB, .NET SDK 8.0.428
+# Real agent and ingest processes (Release build); OpenSearch replaced by dotnet/tools/fake_opensearch.py
+# because the Docker VM was not available. Same lab logs as runs/12-dotnet-parity.txt.
+
+== 1. ingest is down: agent keeps trying, commits nothing
+ship failures logged: 30
+files with offset > 0: 0
+== 2. ingest comes up: same agent catches up
+fake opensearch: {"unique_docs": 13745, "template": 1, "bulk": 9}
+== 3. SIGTERM: agent stops cleanly and keeps its offsets
+agent exit code: 0
+08:19:14 info: agent[0] stopped, 13745 events shipped this run
+files with offset > 0: 6

@@ -1,0 +1,6 @@
+# dotnet/tools/parity.sh, 2026-12-08, MacBook Air M2 8 GB, .NET SDK 8.0.428
+# Lab logs on disk from earlier cluster runs (logs/ is not committed). No Docker: Python and C# both run on the host.
+
+python collector: 13745 documents from /Users/xingranma/dev/cassandra-log-viewer/logs
+ parity: 13745 of 13745 documents identical
+ wire size: protobuf 3,940,824 B, NDJSON bulk 8,197,311 B (48.1%)

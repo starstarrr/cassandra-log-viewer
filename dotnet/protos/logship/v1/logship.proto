@@ -1,0 +1,61 @@
+// Contract between the log agent (one per Cassandra node) and the ingest service.
+//
+// The agent tails log files and sends parsed events in batches; the ingest
+// service stores them in OpenSearch. Field numbers are part of the contract:
+// never reuse or renumber them, only add new ones.
+syntax = "proto3";
+
+package logship.v1;
+
+option csharp_namespace = "LogShip.V1";
+
+import "google/protobuf/timestamp.proto";
+
+service LogIngest {
+  // Store one batch of events from one file.
+  //
+  // Idempotent: every event carries its byte offset, and (node, log_file,
+  // file_id, offset) always maps to the same document, so a batch that is
+  // sent again after a lost reply overwrites itself instead of duplicating.
+  rpc Ship(ShipRequest) returns (ShipResponse);
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_TRACE = 1;
+  LEVEL_DEBUG = 2;
+  LEVEL_INFO = 3;
+  LEVEL_WARN = 4;
+  LEVEL_ERROR = 5;
+}
+
+message LogEvent {
+  google.protobuf.Timestamp timestamp = 1;
+  Level level = 2;
+  string thread = 3;
+  // e.g. "Gossiper.java"
+  string source_file = 4;
+  // Unset when the log line printed "?" instead of a number.
+  optional int32 source_line = 5;
+  string message = 6;
+  // Continuation lines (a Java stack trace), in order.
+  repeated string stack = 7;
+  // Byte offset of the event's first line in the file.
+  int64 offset = 8;
+}
+
+// All events in a batch come from one file, so the file identity is sent once
+// per batch instead of once per event.
+message ShipRequest {
+  // Node directory name, e.g. "node1".
+  string node = 1;
+  // File name, e.g. "system.log".
+  string log_file = 2;
+  // Fingerprint of the file's first line: changes when the file is rotated.
+  string file_id = 3;
+  repeated LogEvent events = 4;
+}
+
+message ShipResponse {
+  int32 indexed = 1;
+}

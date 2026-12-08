@@ -6,3 +6,7 @@ logs/*/*
 __pycache__/
 .pytest_cache/
 *.pyc
+dotnet/**/bin/
+dotnet/**/obj/
+.agent-state.json
+.agent-state.json.tmp

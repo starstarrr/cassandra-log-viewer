@@ -23,3 +23,19 @@ jobs:
         run: shellcheck scripts/trouble.sh
       - name: Validate docker-compose.yml
         run: docker compose config --quiet
+
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: dotnet/global.json
+      - name: Restore
+        run: dotnet restore dotnet/LogShip.sln
+      - name: Build (warnings are errors)
+        run: dotnet build dotnet/LogShip.sln -c Release --no-restore
+      - name: Agent, ingest and Python parity tests
+        run: dotnet test dotnet/LogShip.sln -c Release --no-build
+      - name: Lint shell scripts
+        run: shellcheck dotnet/tools/parity.sh dotnet/tools/e2e.sh

@@ -1,0 +1,121 @@
+INFO  [main] 2026-11-10T19:26:58,909 PipelineConfigurator.java:147 - Using Netty Version: [netty-all=netty-all-4.1.130.Final.41ff1eb (repository: dirty), netty-buffer=netty-buffer-4.1.130.Final.41ff1eb (repository: dirty), netty-codec=netty-codec-4.1.130.Final.41ff1eb (repository: dirty), netty-common=netty-common-4.1.130.Final.41ff1eb (repository: dirty), netty-handler=netty-handler-4.1.130.Final.41ff1eb (repository: dirty), netty-handler-proxy=netty-handler-proxy-4.1.130.Final.41ff1eb (repository: dirty), netty-handler-ssl-ocsp=netty-handler-ssl-ocsp-4.1.130.Final.41ff1eb (repository: dirty), netty-resolver=netty-resolver-4.1.130.Final.41ff1eb (repository: dirty), netty-transport=netty-transport-4.1.130.Final.41ff1eb (repository: dirty), netty-transport-classes-epoll=netty-transport-classes-epoll-4.1.130.Final.41ff1eb (repository: dirty), netty-transport-classes-kqueue=netty-transport-classes-kqueue-4.1.130.Final.41ff1eb (repository: dirty), netty-transport-native-epoll=netty-transport-native-epoll-4.1.130.Final.41ff1eb (repository: dirty), netty-transport-native-unix-common=netty-transport-native-unix-common-4.1.130.Final.41ff1eb (repository: dirty)]
+INFO  [main] 2026-11-10T19:26:58,913 PipelineConfigurator.java:148 - Starting listening for CQL clients on /0.0.0.0:9042 (unencrypted)...
+INFO  [main] 2026-11-10T19:26:58,933 CassandraDaemon.java:744 - Startup complete
+INFO  [CompactionExecutor:1] 2026-11-10T19:26:58,997 CompactionTask.java:274 - Compacted (b27f00c0-dd3c-11f1-8193-57889b298e52) 5 sstables to [/opt/cassandra/data/data/system/local-7ad54392bcdd35a684174e047860b377/nb-14-big,] to level=0.  1.016KiB to 710B (~68% of original) in 210ms.  Read Throughput = 4.815KiB/s, Write Throughput = 3.287KiB/s, Row Throughput = ~2/s.  5 total partitions merged to 1.  Partition merge counts were {5:1, }. Time spent writing keys = 95ms
+INFO  [NonPeriodicTasks:1] 2026-11-10T19:26:58,999 BigFormat.java:231 - Deleting sstable: /opt/cassandra/data/data/system/local-7ad54392bcdd35a684174e047860b377/nb-13-big
+INFO  [NonPeriodicTasks:1] 2026-11-10T19:26:59,002 BigFormat.java:231 - Deleting sstable: /opt/cassandra/data/data/system/local-7ad54392bcdd35a684174e047860b377/nb-11-big
+INFO  [NonPeriodicTasks:1] 2026-11-10T19:26:59,003 BigFormat.java:231 - Deleting sstable: /opt/cassandra/data/data/system/local-7ad54392bcdd35a684174e047860b377/nb-12-big
+INFO  [NonPeriodicTasks:1] 2026-11-10T19:26:59,005 BigFormat.java:231 - Deleting sstable: /opt/cassandra/data/data/system/local-7ad54392bcdd35a684174e047860b377/nb-9-big
+INFO  [NonPeriodicTasks:1] 2026-11-10T19:26:59,009 BigFormat.java:231 - Deleting sstable: /opt/cassandra/data/data/system/local-7ad54392bcdd35a684174e047860b377/nb-10-big
+WARN  [ReadStage-1] 2026-11-10T19:27:48,144 ReadCommand.java:644 - Read 0 live rows and 1500 tombstone cells for query SELECT * FROM lab.tomb WHERE pk = 'p1' LIMIT 100 ALLOW FILTERING; token -9032840179063523349 (see tombstone_warn_threshold)
+WARN  [ReadStage-1] 2026-11-10T19:36:24,931 ReadCommand.java:644 - Read 0 live rows and 100001 tombstone cells for query SELECT * FROM lab.tomb WHERE pk = 'p2' LIMIT 100 ALLOW FILTERING; token 8069292045054636054 (see tombstone_warn_threshold)
+ERROR [ReadStage-1] 2026-11-10T19:36:24,950 NoSpamLogger.java:110 - Scanned over 100001 tombstones during query 'SELECT * FROM lab.tomb WHERE pk = 'p2' LIMIT 100 ALLOW FILTERING' (last scanned row token was 8069292045054636054 and partion key was ((p2), 100001)); query aborted
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:42:26,306 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+WARN  [Messaging-EventLoop-3-2] 2026-11-10T19:42:30,316 NoSpamLogger.java:107 - /172.20.0.4:7000->/172.20.0.5:7000-SMALL_MESSAGES-[no-channel] dropping message of type MUTATION_REQ whose timeout expired before reaching the network
+INFO  [GossipStage:1] 2026-11-10T19:42:42,374 Gossiper.java:1508 - InetAddress /172.20.0.5:7000 is now DOWN
+INFO  [GossipStage:1] 2026-11-10T19:42:42,377 MessagingService.java:537 - Interrupted outbound connections to /172.20.0.5:7000
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:42:56,413 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+ERROR [Messaging-EventLoop-3-4] 2026-11-10T19:43:26,920 NoSpamLogger.java:110 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.AbstractChannel$AnnotatedNoRouteToHostException: null: /172.20.0.5:7000
+Caused by: java.net.NoRouteToHostException: null
+	at io.netty.channel.unix.Errors.newConnectException0(Errors.java:158)
+	at io.netty.channel.unix.Errors.handleConnectErrno(Errors.java:131)
+	at io.netty.channel.unix.Socket.finishConnect(Socket.java:359)
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe.doFinishConnect(AbstractEpollChannel.java:715)
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe.finishConnect(AbstractEpollChannel.java:692)
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe.epollOutReady(AbstractEpollChannel.java:567)
+	at io.netty.channel.epoll.EpollEventLoop.processReady(EpollEventLoop.java:491)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:399)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:43:58,598 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:44:31,370 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:45:04,136 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:45:36,899 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
+INFO  [Messaging-EventLoop-3-4] 2026-11-10T19:46:09,667 NoSpamLogger.java:104 - /172.20.0.4:7000->/172.20.0.5:7000-URGENT_MESSAGES-[no-channel] failed to connect
+io.netty.channel.ConnectTimeoutException: connection timed out after 2000 ms: /172.20.0.5:7000
+	at io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe$2.run(AbstractEpollChannel.java:615)
+	at io.netty.util.concurrent.PromiseTask.runTask(PromiseTask.java:98)
+	at io.netty.util.concurrent.ScheduledFutureTask.run(ScheduledFutureTask.java:160)
+	at io.netty.util.concurrent.AbstractEventExecutor.runTask(AbstractEventExecutor.java:173)
+	at io.netty.util.concurrent.AbstractEventExecutor.safeExecute(AbstractEventExecutor.java:166)
+	at io.netty.util.concurrent.SingleThreadEventExecutor.runAllTasks(SingleThreadEventExecutor.java:472)
+	at io.netty.channel.epoll.EpollEventLoop.run(EpollEventLoop.java:408)
+	at io.netty.util.concurrent.SingleThreadEventExecutor$4.run(SingleThreadEventExecutor.java:998)
+	at io.netty.util.internal.ThreadExecutorMap$2.run(ThreadExecutorMap.java:74)
+	at io.netty.util.concurrent.FastThreadLocalRunnable.run(FastThreadLocalRunnable.java:30)
+	at java.base/java.lang.Thread.run(Unknown Source)
