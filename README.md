@@ -7,6 +7,12 @@ text. A script breaks the cluster on purpose (node crash, lost quorum,
 tombstones, schema changes) so there is something real to investigate. The
 investigations are written up in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
+A second shipping path is written in **C# / .NET 8** ([`dotnet/`](dotnet/)): a
+log agent that tails the same files and sends batches as **Protobuf** over
+**gRPC** to an ASP.NET Core ingest service, which writes them to OpenSearch.
+It produces the same documents as the Python collector, field for field
+(13,745 of 13,745 on the lab logs), so the FastAPI page works with either.
+
 ![Demo: crash a node, find it in the logs, watch it recover](docs/demo.gif)
 
 40-second demo, also as [MP4](docs/demo.mp4). Every frame is from one real run
@@ -36,6 +42,14 @@ on this cluster; the timings in the captions are in
                                        GET /api/logs, /api/summary, /api/health
 ```
 
+The C# path replaces only the collector box:
+
+```
+ logs/node*/*.log ──► logship-agent (C#)  ── gRPC LogIngest.Ship, Protobuf ShipRequest ──►  LogShip.Ingest (ASP.NET Core) :5100
+                      tail + parse,                one batch per file per round                 validate, build docs,
+                      offsets in .agent-state.json  (dotnet/protos/logship/v1/logship.proto)    POST /_bulk ──► opensearch :9200
+```
+
 ## What I measured
 
 All from one run on 2026-11-10 on a MacBook Air (M2, 8 GB RAM), Docker in a
@@ -54,6 +68,23 @@ Colima VM with 4 CPUs and 6 GB. Raw outputs are in [`runs/`](runs/).
 | Offsets deleted, every file re-read from byte 0 | index stayed at 6,340: no duplicates |
 | Search through the API | `took_ms` 41 ms for a WARN + text filter (121 ms while the 100k-tombstone job was loading the VM) |
 | Unit tests | 19 passing (parser, tailer, API), also on Python 3.11 |
+
+C# agent and ingest service, 2026-12-08 on the same Mac, .NET SDK 8.0.428,
+over the lab logs on disk from the earlier cluster runs. The Docker VM was not
+available that day, so OpenSearch was replaced by
+[`dotnet/tools/fake_opensearch.py`](dotnet/tools/fake_opensearch.py), which
+accepts `_bulk` and counts unique document ids. Outputs:
+[`runs/12-dotnet-parity.txt`](runs/12-dotnet-parity.txt),
+[`runs/13-dotnet-e2e.txt`](runs/13-dotnet-e2e.txt).
+
+| What | Result |
+|---|---|
+| Documents identical to the Python collector's (`dotnet/tools/parity.sh`) | 13,745 of 13,745 |
+| Wire size for the same events | Protobuf 3,940,824 B vs NDJSON bulk 8,197,311 B (48.1%) |
+| Ingest service down, agent polling every 0.5 s for 3 s | 30 failed ship calls logged, 0 offsets committed |
+| Ingest service started, same agent keeps running | all 13,745 events stored once, 9 bulk calls, template installed once |
+| SIGTERM to the agent | finishes the round, saves offsets for all 6 files, exit code 0 |
+| Tests (`dotnet test dotnet/LogShip.sln`) | 39 passing (parser, tailer, ingest over in-process gRPC, parity fixture) |
 
 ## Requirements
 
@@ -104,6 +135,24 @@ Tests: `uv run pytest`. CI runs them on Python 3.11–3.13, plus
 
 Clean up: `docker compose down -v` (removes data volumes), `rm -rf logs/node*/*.log`.
 
+### C# agent and ingest service instead of the Python collector
+
+Needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+(`dotnet/global.json` asks for 8.0.400 or a later 8.0 SDK).
+
+```bash
+cd dotnet
+dotnet test LogShip.sln                                   # 39 tests, no Docker needed
+dotnet run --project src/LogShip.Ingest                   # gRPC on :5100, writes to OpenSearch :9200
+dotnet run --project src/LogShip.Agent -- --logs-dir ../logs --ingest http://localhost:5100
+```
+
+The agent also takes `--state FILE`, `--interval SECONDS` and `--once` (stop
+when nothing is left to ship). The ingest service reads `Ingest:OpenSearchUrl`
+from `appsettings.json` or the `Ingest__OpenSearchUrl` environment variable.
+`dotnet/tools/parity.sh` compares every document with the Python collector's;
+`dotnet/tools/e2e.sh` runs the down / catch-up / SIGTERM check above.
+
 ## Design notes
 
 **Parsing.** Cassandra 5.0's logback pattern is
@@ -142,6 +191,28 @@ never errors on bad user syntax and supports `"phrases"`, `-exclude` and
 1–1000, `since` before `until`), so bad input is a 422 and never reaches
 OpenSearch.
 
+**C#: the Protobuf contract** (`dotnet/protos/logship/v1/logship.proto`).
+One `ShipRequest` per file per round carries `node`, `log_file` and `file_id`
+once, then the events; each `LogEvent` has a `google.protobuf.Timestamp`, a
+`Level` enum, `optional source_line` (so "no line" differs from 0) and its byte
+`offset`. A test freezes the field numbers, because renumbering a field
+silently breaks agents that are already deployed. The ingest service builds
+the OpenSearch document, so the strict index mapping lives in one place.
+
+**C#: same delivery rules as the Python collector.** Offsets are committed only
+after `Ship` returns OK, and the document id is `sha1(node, file, file_id,
+offset)`, so a resent batch overwrites instead of duplicating. .NET has no
+portable way to read an inode, so `file_id` is a SHA-256 fingerprint of the
+file's first line; this also catches a rotation where the new file is
+already longer than the old offset, which a size check alone misses. The
+ingest service maps failures to gRPC status codes: OpenSearch 429/5xx →
+`Unavailable` (the agent retries next round), rejected documents →
+`Aborted`, a bad batch → `InvalidArgument`.
+
+**C#: one fix the Python collector does not have.** A single line longer than
+one 1 MiB read stalls the Python tailer forever (its offset never moves). The
+C# tailer cuts such a line at the read limit and moves on; a test covers it.
+
 **Security.** Lab only: the OpenSearch security plugin is disabled, so
 ports are bound to `127.0.0.1`. A real setup would keep TLS and auth on.
 
@@ -156,6 +227,13 @@ ports are bound to `127.0.0.1`. A real setup would keep TLS and auth on.
   indices are green.
 - The collector runs on the host. In a real deployment it would be a sidecar
   per node (or Fluent Bit/Vector), not one process reading bind mounts.
+- The C# path has not run against a real OpenSearch yet: the end-to-end
+  check used the fake one. The documents match the Python collector's, which
+  did run against OpenSearch, but the bulk responses were not real.
+- The gRPC channel is plaintext HTTP/2 on localhost with no auth; a real
+  setup would use TLS and a client certificate or token per agent.
+- The Python collector still stalls on a line longer than 1 MiB; only the C#
+  tailer has the fix.
 
 ## Layout
 
@@ -170,4 +248,9 @@ api/static/index.html       filter page
 scripts/trouble.sh          break the cluster on purpose
 tests/                      pytest; fixtures/real_lines.log copied from this cluster
 runs/                       raw outputs of every run quoted in the docs
+dotnet/protos/              logship.proto: the gRPC service and Protobuf messages
+dotnet/src/LogShip.Agent/   C# agent: parser, tailer, state file, gRPC client loop
+dotnet/src/LogShip.Ingest/  ASP.NET Core gRPC service: validation, docs, _bulk writer
+dotnet/tests/LogShip.Tests/ xUnit; parity fixtures with the Python collector's output
+dotnet/tools/               parity.sh, e2e.sh, python_docs.py, fake_opensearch.py
 ```

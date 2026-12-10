@@ -1,0 +1,9 @@
+stray line before any header is dropped
+ERROR [Pool [x]-2] 2026-11-10T19:00:00,000 Foo.java:? - boom
+java.lang.IllegalStateException: example
+	at org.apache.cassandra.transport.Message$Dispatcher.run(Message.java:1)
+   
+INFO  [main] 2024-01-02 03:04:05,678 StorageService.java:123 - Cassandra 4 style timestamp
+WARN  [CompactionExecutor:3] 2026-11-10T19:00:01,500 CompactionTask.java:250 - non-ASCII: café 日志
+INFO  [main] 2026-11-10T19:00:02,000 A.java:1 - windows line ending
+DEBUG [main] 2026-11-10T19:00:03,000 B.java:2 - lone carriage returnINFO  [main] 2026-11-10T19:00:04,000 C.java:3 - last
