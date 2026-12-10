@@ -19,12 +19,12 @@ dotnet build "$root/dotnet/LogShip.sln" -c Release --nologo -v quiet > /dev/null
 bin=bin/Release/net8.0
 offsets() { grep '"offset"' "$work/state.json" | grep -vc '"offset": 0' || true; }
 
-python3 "$root/dotnet/tools/fake_opensearch.py" 9299 & pids+=($!)
+python3 "$root/dotnet/tools/fake_opensearch.py" 9299 & pids+=("$!")
 
 echo "== 1. ingest is down: agent keeps trying, commits nothing"
 dotnet "$root/dotnet/src/LogShip.Agent/$bin/logship-agent.dll" --logs-dir "$logs" \
   --ingest http://localhost:5100 --state "$work/state.json" --interval 0.5 > "$work/agent.log" 2>&1 &
-agent=$!; pids+=($agent)
+agent=$!; pids+=("$agent")
 sleep 3
 echo "ship failures logged: $(grep -c 'ship failed' "$work/agent.log")"
 echo "files with offset > 0: $(offsets)"
@@ -32,7 +32,7 @@ echo "files with offset > 0: $(offsets)"
 echo "== 2. ingest comes up: same agent catches up"
 (cd "$root/dotnet/src/LogShip.Ingest" && \
   Ingest__OpenSearchUrl=http://127.0.0.1:9299 exec dotnet "$bin/LogShip.Ingest.dll") > "$work/ingest.log" 2>&1 &
-pids+=($!)
+pids+=("$!")
 sleep 6
 echo "fake opensearch: $(curl -s http://127.0.0.1:9299/)"
 
