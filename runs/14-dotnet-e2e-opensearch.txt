@@ -1,0 +1,33 @@
+# OPENSEARCH_URL=http://127.0.0.1:9200 dotnet/tools/e2e.sh, 2026-12-10, MacBook Air M2 8 GB, .NET SDK 8.0.428
+# Real agent and ingest processes (Release build) writing to the compose OpenSearch 2.19.1 (single node,
+# fresh volume, empty before run 1). Same lab logs as runs/12-dotnet-parity.txt.
+# Run 2 starts a new agent with an empty state file, so it re-sends every event; the count stays
+# 13,745 because each event has a stable document id.
+
+## run 1
+== 1. ingest is down: agent keeps trying, commits nothing
+ship failures logged: 33
+files with offset > 0: 0
+== 2. ingest comes up: same agent catches up
+real opensearch: {"count":13745,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0}}
+index template: 200
+== 3. SIGTERM: agent stops cleanly and keeps its offsets
+agent exit code: 0
+21:42:47 info: agent[0] stopped, 13745 events shipped this run
+files with offset > 0: 6
+
+## run 2 (same OpenSearch, new agent state)
+== 1. ingest is down: agent keeps trying, commits nothing
+ship failures logged: 36
+files with offset > 0: 0
+== 2. ingest comes up: same agent catches up
+real opensearch: {"count":13745,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0}}
+index template: 200
+== 3. SIGTERM: agent stops cleanly and keeps its offsets
+agent exit code: 0
+21:43:04 info: agent[0] stopped, 13745 events shipped this run
+files with offset > 0: 6
+
+## after both runs
+$ curl -s '127.0.0.1:9200/_cat/indices/cassandra-logs-*?h=index,docs.count'
+cassandra-logs-2026.11.10 13745

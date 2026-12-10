@@ -1,4 +1,11 @@
-# cassandra-log-viewer
+# 🗄️ cassandra-log-viewer
+
+![CI](https://github.com/starstarrr/cassandra-log-viewer/actions/workflows/ci.yml/badge.svg)
+![Cassandra 5.0](https://img.shields.io/badge/Cassandra-5.0-1287B1?logo=apachecassandra&logoColor=white)
+![OpenSearch 2.19](https://img.shields.io/badge/OpenSearch-2.19-005EB8?logo=opensearch&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![C# .NET 8](https://img.shields.io/badge/C%23-.NET%208-512BD4?logo=dotnet&logoColor=white)
+![gRPC](https://img.shields.io/badge/gRPC-Protobuf-244c5a)
 
 A small lab for distributed database logging: a 3-node **Apache Cassandra 5.0**
 cluster in Docker, a Python collector that ships every node's logs into
@@ -13,13 +20,15 @@ log agent that tails the same files and sends batches as **Protobuf** over
 It produces the same documents as the Python collector, field for field
 (13,745 of 13,745 on the lab logs), so the FastAPI page works with either.
 
+### 🎬 Demo
+
 ![Demo: crash a node, find it in the logs, watch it recover](docs/demo.gif)
 
 40-second demo, also as [MP4](docs/demo.mp4). Every frame is from one real run
 on this cluster; the timings in the captions are in
 [`runs/11-demo-run.txt`](runs/11-demo-run.txt).
 
-## Architecture
+## 🏗️ Architecture
 
 ```
  docker compose (one bridge network)                          host (macOS / Linux)
@@ -50,7 +59,7 @@ The C# path replaces only the collector box:
                       offsets in .agent-state.json  (dotnet/protos/logship/v1/logship.proto)    POST /_bulk ──► opensearch :9200
 ```
 
-## What I measured
+## 📊 What I measured
 
 All from one run on 2026-11-10 on a MacBook Air (M2, 8 GB RAM), Docker in a
 Colima VM with 4 CPUs and 6 GB. Raw outputs are in [`runs/`](runs/).
@@ -86,7 +95,18 @@ accepts `_bulk` and counts unique document ids. Outputs:
 | SIGTERM to the agent | finishes the round, saves offsets for all 6 files, exit code 0 |
 | Tests (`dotnet test dotnet/LogShip.sln`) | 39 passing (parser, tailer, ingest over in-process gRPC, parity fixture) |
 
-## Requirements
+On 2026-12-10 the same check ran against the real compose OpenSearch 2.19.1
+(`OPENSEARCH_URL=http://127.0.0.1:9200 dotnet/tools/e2e.sh`, output in
+[`runs/14-dotnet-e2e-opensearch.txt`](runs/14-dotnet-e2e-opensearch.txt)):
+
+| What | Result |
+|---|---|
+| Ingest service down, agent polling every 0.5 s for 3 s | 33 failed ship calls logged, 0 offsets committed |
+| Ingest service started | `_count` on `cassandra-logs-*` = 13,745, index template installed (HTTP 200) |
+| SIGTERM to the agent | offsets saved for all 6 files, exit code 0 |
+| Second run with an empty agent state, same OpenSearch | all 13,745 events re-sent, `_count` still 13,745: stable ids, no duplicates |
+
+## 🧰 Requirements
 
 - Docker with **about 6 GB RAM for the VM**. Each Cassandra node runs with a
   512 MB heap in a 1 GB container, OpenSearch with a 512 MB heap in 1 GB.
@@ -96,7 +116,7 @@ accepts `_bulk` and counts unique document ids. Outputs:
 - [uv](https://docs.astral.sh/uv/) for Python (3.11+).
 - Disk for images: about 2.6 GB (Cassandra 568 MB, OpenSearch 2.0 GB), plus 2.3 GB for Dashboards.
 
-## Run it
+## 🚀 Run it
 
 ```bash
 docker compose up -d              # ~4 min until cass3 is healthy
@@ -115,7 +135,7 @@ http://localhost:5601 to explore the same `cassandra-logs-*` index in
 OpenSearch Dashboards. (Dashboards was not running during the measured run
 below; everything was done through the FastAPI page, curl and jq.)
 
-Make trouble (each step prints a UTC timestamp to match against the logs):
+💥 **Make trouble** (each step prints a UTC timestamp to match against the logs):
 
 ```bash
 scripts/trouble.sh setup          # keyspace lab, RF=3
@@ -130,12 +150,12 @@ scripts/trouble.sh tombstones     # tombstone warning
 scripts/trouble.sh overwhelm      # tombstone failure, ~8 min
 ```
 
-Tests: `uv run pytest`. CI runs them on Python 3.11–3.13, plus
+✅ **Tests:** `uv run pytest`. CI runs them on Python 3.11–3.13, plus
 `shellcheck` and `docker compose config` (`.github/workflows/ci.yml`).
 
-Clean up: `docker compose down -v` (removes data volumes), `rm -rf logs/node*/*.log`.
+🧹 **Clean up:** `docker compose down -v` (removes data volumes), `rm -rf logs/node*/*.log`.
 
-### C# agent and ingest service instead of the Python collector
+### 🟣 C# agent and ingest service instead of the Python collector
 
 Needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 (`dotnet/global.json` asks for 8.0.400 or a later 8.0 SDK).
@@ -151,18 +171,19 @@ The agent also takes `--state FILE`, `--interval SECONDS` and `--once` (stop
 when nothing is left to ship). The ingest service reads `Ingest:OpenSearchUrl`
 from `appsettings.json` or the `Ingest__OpenSearchUrl` environment variable.
 `dotnet/tools/parity.sh` compares every document with the Python collector's;
-`dotnet/tools/e2e.sh` runs the down / catch-up / SIGTERM check above.
+`dotnet/tools/e2e.sh` runs the down / catch-up / SIGTERM check above, against the
+fake OpenSearch, or against a real one when `OPENSEARCH_URL` is set.
 
-## Design notes
+## 🧠 Design notes
 
-**Parsing.** Cassandra 5.0's logback pattern is
+🔍 **Parsing.** Cassandra 5.0's logback pattern is
 `%-5level [%thread] %date{"yyyy-MM-dd'T'HH:mm:ss,SSS", UTC} %F:%L - %msg%n`.
 4.x used a space instead of the `T` and local time, so the regex accepts both.
 `%F:%L` is the *source file* and line, not the logger name, so `logger` is
 the file name without `.java` (`Gossiper.java` → `Gossiper`). Any line that
 does not match the header (a stack trace) is attached to the event above it.
 
-**Restartable tailing.** For each file the collector stores the inode and the
+🔁 **Restartable tailing.** For each file the collector stores the inode and the
 byte offset in `.collector-state.json` (written to a temp file, then renamed,
 so a crash never leaves half a file). The offset is saved only **after**
 OpenSearch accepted the bulk request: at-least-once delivery. Each document
@@ -173,25 +194,25 @@ again at 0. Only complete lines are read, and the last event is held back
 until the file stops growing for one poll, because its stack trace may still
 be on the way.
 
-**Not indexing everything twice.** `debug.log` repeats every INFO+ line of
+✂️ **Not indexing everything twice.** `debug.log` repeats every INFO+ line of
 `system.log`. The collector takes all of `system.log` but only DEBUG/TRACE
 lines from `debug.log`.
 
-**Index mapping** (`opensearch/index-template.json`). `level`, `node`,
+🗂️ **Index mapping** (`opensearch/index-template.json`). `level`, `node`,
 `logger`, `thread` are `keyword` (exact filters and aggregations);
 `message` is `text` for search with a `message.raw` keyword sub-field;
 `dynamic: strict` so a parser bug fails loudly instead of creating random
 fields. One index per day (`cassandra-logs-YYYY.MM.DD`) so retention is
 "delete old indices". 1 shard, 0 replicas because it is one node.
 
-**Queries** (`api/query.py`). Node, level and time go in the bool `filter`
+🔎 **Queries** (`api/query.py`). Node, level and time go in the bool `filter`
 clause (no scoring, cacheable); the text box uses `simple_query_string`, which
 never errors on bad user syntax and supports `"phrases"`, `-exclude` and
 `prefix*`. FastAPI validates every parameter (levels are an enum, `size`
 1–1000, `since` before `until`), so bad input is a 422 and never reaches
 OpenSearch.
 
-**C#: the Protobuf contract** (`dotnet/protos/logship/v1/logship.proto`).
+📜 **C#: the Protobuf contract** (`dotnet/protos/logship/v1/logship.proto`).
 One `ShipRequest` per file per round carries `node`, `log_file` and `file_id`
 once, then the events; each `LogEvent` has a `google.protobuf.Timestamp`, a
 `Level` enum, `optional source_line` (so "no line" differs from 0) and its byte
@@ -199,7 +220,7 @@ once, then the events; each `LogEvent` has a `google.protobuf.Timestamp`, a
 silently breaks agents that are already deployed. The ingest service builds
 the OpenSearch document, so the strict index mapping lives in one place.
 
-**C#: same delivery rules as the Python collector.** Offsets are committed only
+📬 **C#: same delivery rules as the Python collector.** Offsets are committed only
 after `Ship` returns OK, and the document id is `sha1(node, file, file_id,
 offset)`, so a resent batch overwrites instead of duplicating. .NET has no
 portable way to read an inode, so `file_id` is a SHA-256 fingerprint of the
@@ -209,14 +230,14 @@ ingest service maps failures to gRPC status codes: OpenSearch 429/5xx →
 `Unavailable` (the agent retries next round), rejected documents →
 `Aborted`, a bad batch → `InvalidArgument`.
 
-**C#: one fix the Python collector does not have.** A single line longer than
+🩹 **C#: one fix the Python collector does not have.** A single line longer than
 one 1 MiB read stalls the Python tailer forever (its offset never moves). The
 C# tailer cuts such a line at the read limit and moves on; a test covers it.
 
-**Security.** Lab only: the OpenSearch security plugin is disabled, so
+🔒 **Security.** Lab only: the OpenSearch security plugin is disabled, so
 ports are bound to `127.0.0.1`. A real setup would keep TLS and auth on.
 
-## Known limits
+## ⚠️ Known limits
 
 - If logback rotates a file between two polls, the lines written just before
   rotation are lost (rotated files are zipped and not read).
@@ -227,15 +248,12 @@ ports are bound to `127.0.0.1`. A real setup would keep TLS and auth on.
   indices are green.
 - The collector runs on the host. In a real deployment it would be a sidecar
   per node (or Fluent Bit/Vector), not one process reading bind mounts.
-- The C# path has not run against a real OpenSearch yet: the end-to-end
-  check used the fake one. The documents match the Python collector's, which
-  did run against OpenSearch, but the bulk responses were not real.
 - The gRPC channel is plaintext HTTP/2 on localhost with no auth; a real
   setup would use TLS and a client certificate or token per agent.
 - The Python collector still stalls on a line longer than 1 MiB; only the C#
   tailer has the fix.
 
-## Layout
+## 📁 Layout
 
 ```
 docker-compose.yml          3 Cassandra nodes, OpenSearch, optional Dashboards
