@@ -95,6 +95,17 @@ accepts `_bulk` and counts unique document ids. Outputs:
 | SIGTERM to the agent | finishes the round, saves offsets for all 6 files, exit code 0 |
 | Tests (`dotnet test dotnet/LogShip.sln`) | 39 passing (parser, tailer, ingest over in-process gRPC, parity fixture) |
 
+On 2026-12-10 the same check ran against the real compose OpenSearch 2.19.1
+(`OPENSEARCH_URL=http://127.0.0.1:9200 dotnet/tools/e2e.sh`, output in
+[`runs/14-dotnet-e2e-opensearch.txt`](runs/14-dotnet-e2e-opensearch.txt)):
+
+| What | Result |
+|---|---|
+| Ingest service down, agent polling every 0.5 s for 3 s | 33 failed ship calls logged, 0 offsets committed |
+| Ingest service started | `_count` on `cassandra-logs-*` = 13,745, index template installed (HTTP 200) |
+| SIGTERM to the agent | offsets saved for all 6 files, exit code 0 |
+| Second run with an empty agent state, same OpenSearch | all 13,745 events re-sent, `_count` still 13,745: stable ids, no duplicates |
+
 ## 🧰 Requirements
 
 - Docker with **about 6 GB RAM for the VM**. Each Cassandra node runs with a
@@ -160,7 +171,8 @@ The agent also takes `--state FILE`, `--interval SECONDS` and `--once` (stop
 when nothing is left to ship). The ingest service reads `Ingest:OpenSearchUrl`
 from `appsettings.json` or the `Ingest__OpenSearchUrl` environment variable.
 `dotnet/tools/parity.sh` compares every document with the Python collector's;
-`dotnet/tools/e2e.sh` runs the down / catch-up / SIGTERM check above.
+`dotnet/tools/e2e.sh` runs the down / catch-up / SIGTERM check above, against the
+fake OpenSearch, or against a real one when `OPENSEARCH_URL` is set.
 
 ## 🧠 Design notes
 
@@ -236,9 +248,6 @@ ports are bound to `127.0.0.1`. A real setup would keep TLS and auth on.
   indices are green.
 - The collector runs on the host. In a real deployment it would be a sidecar
   per node (or Fluent Bit/Vector), not one process reading bind mounts.
-- The C# path has not run against a real OpenSearch yet: the end-to-end
-  check used the fake one. The documents match the Python collector's, which
-  did run against OpenSearch, but the bulk responses were not real.
 - The gRPC channel is plaintext HTTP/2 on localhost with no auth; a real
   setup would use TLS and a client certificate or token per agent.
 - The Python collector still stalls on a line longer than 1 MiB; only the C#
