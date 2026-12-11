@@ -1,0 +1,46 @@
+{{- $name := printf "%s-api" (include "cl.fullname" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "cl.selector" (dict "root" . "name" "api") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.api.port }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels: {{- include "cl.selector" (dict "root" . "name" "api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cl.labels" . | nindent 8 }}
+        {{- include "cl.selector" (dict "root" . "name" "api") | nindent 8 }}
+    spec:
+      containers:
+        - name: api
+          image: {{ .Values.api.image }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: OPENSEARCH_URL, value: {{ include "cl.opensearchUrl" . | quote }} }
+          ports:
+            - { name: http, containerPort: {{ .Values.api.port }} }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            {{- include "cl.containerSecurity" . | nindent 12 }}

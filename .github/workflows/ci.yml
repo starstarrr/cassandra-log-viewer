@@ -39,3 +39,28 @@ jobs:
         run: dotnet test dotnet/LogShip.sln -c Release --no-build
       - name: Lint shell scripts
         run: shellcheck dotnet/tools/parity.sh dotnet/tools/e2e.sh
+
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - uses: helm/kind-action@v1
+        with:
+          install_only: true
+      - name: Lint the Helm chart and deploy scripts
+        run: |
+          helm lint deploy/helm/cassandra-logs
+          shellcheck deploy/kind/up.sh deploy/smoke.sh
+      - name: Create a kind cluster, one worker per Cassandra node's logs
+        run: deploy/kind/up.sh dotnet/tests/LogShip.Tests/Fixtures/parity/logs
+      - name: Build images, install the chart, run the end-to-end checks
+        # 156 = documents the Python collector produced from these fixture logs (python-docs.ndjson)
+        run: EXPECTED=156 deploy/smoke.sh
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe pods | tail -n 120
+          kubectl logs -l app.kubernetes.io/part-of=cassandra-logs --all-containers --prefix --tail=40

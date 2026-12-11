@@ -20,7 +20,19 @@ builder.Services.AddHttpClient<OpenSearchWriter>((sp, http) =>
 });
 builder.Services.AddGrpc(o => o.MaxReceiveMessageSize = 16 * 1024 * 1024);
 
+// grpc.health.v1 for Kubernetes readiness probes. Checks run on every probe (no cached result),
+// with a short timeout so a hung OpenSearch marks the pod not ready instead of stalling the probe.
+builder.Services.AddHttpClient<OpenSearchHealthCheck>((sp, http) =>
+{
+    var o = sp.GetRequiredService<IOptions<IngestOptions>>().Value;
+    http.BaseAddress = new Uri(o.OpenSearchUrl.TrimEnd('/') + "/");
+    http.Timeout = TimeSpan.FromSeconds(3);
+});
+builder.Services.AddGrpcHealthChecks(o => o.UseHealthChecksCache = false)
+    .AddCheck<OpenSearchHealthCheck>("opensearch");
+
 var app = builder.Build();
 app.MapGrpcService<IngestService>();
+app.MapGrpcHealthChecksService();
 app.Run();
 

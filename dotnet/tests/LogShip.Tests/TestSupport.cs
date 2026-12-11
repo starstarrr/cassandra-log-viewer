@@ -78,9 +78,19 @@ internal sealed class FakeOpenSearch : HttpMessageHandler
     /// <summary>Report this many documents of the next bulk call as rejected by a mapping error.</summary>
     public int RejectNextItems { get; set; }
 
+    /// <summary>Value of "status" in GET /_cluster/health; null makes the call fail as if OpenSearch were down.</summary>
+    public string? ClusterStatus { get; set; } = "green";
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         var path = request.RequestUri!.AbsolutePath;
+        if (request.Method == HttpMethod.Get && path == "/_cluster/health")
+        {
+            return ClusterStatus is null
+                ? throw new HttpRequestException("connection refused")
+                : Json(HttpStatusCode.OK, new JsonObject { ["status"] = ClusterStatus }.ToJsonString());
+        }
+
         if (request.Method == HttpMethod.Put && path == "/_index_template/cassandra-logs")
         {
             TemplatePuts++;
@@ -136,8 +146,17 @@ internal sealed class IngestHost : WebApplicationFactory<IngestService>
         builder.UseSetting("Ingest:OpenSearchUrl", "http://opensearch.test:9200");
         builder.UseSetting("Ingest:IndexTemplatePath", Fixtures.Path("index-template.json"));
         builder.ConfigureServices(services =>
-            services.AddHttpClient<OpenSearchWriter>().ConfigurePrimaryHttpMessageHandler(() => OpenSearch));
+        {
+            services.AddHttpClient<OpenSearchWriter>().ConfigurePrimaryHttpMessageHandler(() => OpenSearch);
+            services.AddHttpClient<OpenSearchHealthCheck>().ConfigurePrimaryHttpMessageHandler(() => OpenSearch);
+        });
     }
+
+    public Grpc.Health.V1.Health.HealthClient CreateHealthClient() =>
+        new(Grpc.Net.Client.GrpcChannel.ForAddress(Server.BaseAddress, new Grpc.Net.Client.GrpcChannelOptions
+        {
+            HttpHandler = Server.CreateHandler(),
+        }));
 
     public LogShip.V1.LogIngest.LogIngestClient CreateGrpcClient()
     {

@@ -1,0 +1,71 @@
+{{- $name := printf "%s-agent" (include "cl.fullname" .) }}
+# One agent per node: it tails the Cassandra logs written on that node and ships them over gRPC.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels: {{- include "cl.selector" (dict "root" . "name" "agent") | nindent 6 }}
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        {{- include "cl.labels" . | nindent 8 }}
+        {{- include "cl.selector" (dict "root" . "name" "agent") | nindent 8 }}
+    spec:
+      # SIGTERM makes the agent finish its round and save offsets; give it time to do so.
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        # The state directory is created by the kubelet as root; hand it to the non-root agent user.
+        - name: state-owner
+          image: {{ .Values.agent.image }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "chown 1654:1654 /state"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+              add: ["CHOWN"]
+          volumeMounts:
+            - { name: state, mountPath: /state }
+      containers:
+        - name: agent
+          image: {{ .Values.agent.image }}
+          imagePullPolicy: IfNotPresent
+          args:
+            - --logs-dir
+            - /logs
+            - --ingest
+            - http://{{ include "cl.fullname" . }}-ingest:{{ .Values.ingest.port }}
+            - --state
+            - /state/state.json
+            - --interval
+            - {{ .Values.agent.intervalSeconds | quote }}
+          env:
+            # No diagnostics IPC socket in /tmp; the root filesystem is read-only.
+            - { name: DOTNET_EnableDiagnostics, value: "0" }
+          resources: {{- toYaml .Values.agent.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1654
+            readOnlyRootFilesystem: true
+            {{- include "cl.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: logs, mountPath: /logs, readOnly: true }
+            - { name: state, mountPath: /state }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          hostPath:
+            path: {{ .Values.agent.hostLogsPath }}
+            type: DirectoryOrCreate
+        - name: state
+          hostPath:
+            path: {{ .Values.agent.hostStatePath }}
+            type: DirectoryOrCreate

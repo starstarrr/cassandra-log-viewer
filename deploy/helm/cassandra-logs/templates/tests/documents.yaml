@@ -1,0 +1,25 @@
+# `helm test <release>`: OpenSearch answers, holds the index template and at least test.minDocuments logs.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "cl.fullname" . }}-test-documents
+  labels: {{- include "cl.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  containers:
+    - name: check
+      # Reuses the OpenSearch image (already on the node) for its curl.
+      image: {{ .Values.opensearch.image }}
+      command:
+        - bash
+        - -ec
+        - |
+          url={{ include "cl.opensearchUrl" . }}
+          curl -sf "$url/_index_template/cassandra-logs" > /dev/null
+          curl -sf -X POST "$url/cassandra-logs-*/_refresh" > /dev/null
+          count=$(curl -sf "$url/cassandra-logs-*/_count" | sed -E 's/.*"count":([0-9]+).*/\1/')
+          echo "documents: $count (need {{ .Values.test.minDocuments }})"
+          [ "$count" -ge {{ .Values.test.minDocuments }} ]

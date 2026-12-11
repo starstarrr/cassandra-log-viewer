@@ -1,0 +1,45 @@
+# Lab defaults. Images are built locally and loaded into kind (see deploy/kind/up.sh).
+
+opensearch:
+  image: opensearchproject/opensearch:2.19.1
+  # Lab only: no TLS or auth, reachable only inside the cluster (ClusterIP service).
+  javaOpts: -Xms512m -Xmx512m
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClass: ""        # "" = the cluster default (kind: local-path)
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 1Gi }
+
+ingest:
+  image: logship-ingest:dev
+  replicas: 2
+  port: 5100
+  maxEventsPerBatch: 20000
+  resources:
+    requests: { cpu: 100m, memory: 96Mi }
+    limits: { memory: 256Mi }
+
+agent:
+  image: logship-agent:dev
+  # Directory on every node holding <node>/system.log and <node>/debug.log, as Cassandra writes them.
+  hostLogsPath: /var/log/cassandra
+  # Offsets survive pod restarts here, so a restarted agent resumes instead of re-reading.
+  hostStatePath: /var/lib/logship-agent
+  intervalSeconds: 2
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+api:
+  image: logviewer-api:dev
+  replicas: 1
+  port: 8000
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { memory: 256Mi }
+
+# `helm test`: passes once OpenSearch holds at least this many log documents.
+test:
+  minDocuments: 1

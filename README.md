@@ -6,6 +6,7 @@
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![C# .NET 8](https://img.shields.io/badge/C%23-.NET%208-512BD4?logo=dotnet&logoColor=white)
 ![gRPC](https://img.shields.io/badge/gRPC-Protobuf-244c5a)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-kind%20%2B%20Helm-326CE5?logo=kubernetes&logoColor=white)
 
 A small lab for distributed database logging: a 3-node **Apache Cassandra 5.0**
 cluster in Docker, a Python collector that ships every node's logs into
@@ -162,7 +163,7 @@ Needs the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
 ```bash
 cd dotnet
-dotnet test LogShip.sln                                   # 39 tests, no Docker needed
+dotnet test LogShip.sln                                   # 43 tests, no Docker needed
 dotnet run --project src/LogShip.Ingest                   # gRPC on :5100, writes to OpenSearch :9200
 dotnet run --project src/LogShip.Agent -- --logs-dir ../logs --ingest http://localhost:5100
 ```
@@ -173,6 +174,66 @@ from `appsettings.json` or the `Ingest__OpenSearchUrl` environment variable.
 `dotnet/tools/parity.sh` compares every document with the Python collector's;
 `dotnet/tools/e2e.sh` runs the down / catch-up / SIGTERM check above, against the
 fake OpenSearch, or against a real one when `OPENSEARCH_URL` is set.
+
+### ☸️ The C# pipeline on Kubernetes (kind + Helm)
+
+The Helm chart in [`deploy/helm/cassandra-logs/`](deploy/helm/cassandra-logs/)
+runs the C# shipping path the way it would run next to real Cassandra hosts.
+Cassandra itself stays outside the cluster; each worker node gets one
+Cassandra node's log directory at `/var/log/cassandra/<node>`.
+
+```
+ kind cluster: control plane + 3 workers
+ ┌──────────────────────────────────────────────────────────────────────────────┐
+ │ worker 1          worker 2          worker 3                                 │
+ │ .../node1         .../node2         .../node3      ◄── hostPath under        │
+ │                                                        /var/log/cassandra    │
+ │ agent pod         agent pod         agent pod      ◄── DaemonSet, offsets in │
+ │     │                 │                 │              /var/lib/logship-agent│
+ │     └──── gRPC ───────┴────────┬────────┘                                    │
+ │                     Service logs-ingest :5100                                │
+ │                 ingest pod ×2 (Deployment, PDB, spread over nodes)           │
+ │                 readiness = grpc.health.v1 ◄─ checks OpenSearch health       │
+ │                                │ _bulk                                       │
+ │                 OpenSearch StatefulSet + PVC ◄── api Deployment (FastAPI)    │
+ └──────────────────────────────────────────────────────────────────────────────┘
+```
+
+```bash
+deploy/kind/up.sh                  # 1 control plane + 3 workers, logs/node1..3 mounted on the workers
+EXPECTED=13745 deploy/smoke.sh     # build images, load them into kind, helm install, run the checks
+kubectl port-forward svc/logs-api 8000:8000      # the same filter page, now inside the cluster
+kind delete cluster --name logship
+```
+
+`deploy/smoke.sh` checks five things: every event reaches OpenSearch exactly
+once; `helm test` passes; after `kubectl rollout restart` of the agents,
+OpenSearch's `index_total` does not move, so the new pods resumed from their
+saved offsets instead of re-sending; with OpenSearch scaled to 0 the ingest
+pods turn not ready through the gRPC health probe and come back when it
+returns; the FastAPI viewer answers from inside the cluster. The `kubernetes`
+job in CI runs the same script on a fresh kind cluster with the committed
+fixture logs (`EXPECTED=156`).
+
+Choices in the chart:
+
+- **Agent as a DaemonSet with hostPath state.** One agent per node reads only
+  that node's logs, like Fluent Bit or Vector would. Its offset file lives on
+  the node, so a restarted or upgraded pod continues where the old one stopped.
+  An init container hands the kubelet-created state directory to the non-root
+  agent user; the agent itself runs with a read-only root filesystem.
+- **Readiness is not liveness.** The ingest readiness probe uses the standard
+  gRPC health service, which reports NOT_SERVING while OpenSearch is
+  unreachable or red, so Kubernetes stops routing to it. Liveness only checks
+  the TCP port: an OpenSearch outage must not restart healthy ingest pods.
+- **Two ingest replicas** with a PodDisruptionBudget and topology spread. gRPC
+  keeps one HTTP/2 connection per agent, so a ClusterIP service balances per
+  connection, not per call; three agents over two pods is enough here.
+- **OpenSearch without mmap** (`node.store.allow_mmap=false`), so nodes need no
+  `vm.max_map_count` change. Lab only, as in compose: no TLS or auth, reachable
+  only inside the cluster.
+- Every container has requests and limits, runs as a numeric non-root user,
+  and drops all Linux capabilities.
 
 ## 🧠 Design notes
 
@@ -248,7 +309,9 @@ ports are bound to `127.0.0.1`. A real setup would keep TLS and auth on.
   indices are green.
 - The collector runs on the host. In a real deployment it would be a sidecar
   per node (or Fluent Bit/Vector), not one process reading bind mounts.
-- The gRPC channel is plaintext HTTP/2 on localhost with no auth; a real
+- The Kubernetes setup is a local kind cluster with Cassandra outside it, not a
+  production deployment: no TLS, no auth, no ingress, one OpenSearch node.
+- The gRPC channel is plaintext HTTP/2 with no auth; a real
   setup would use TLS and a client certificate or token per agent.
 - The Python collector still stalls on a line longer than 1 MiB; only the C#
   tailer has the fix.
@@ -271,4 +334,9 @@ dotnet/src/LogShip.Agent/   C# agent: parser, tailer, state file, gRPC client lo
 dotnet/src/LogShip.Ingest/  ASP.NET Core gRPC service: validation, docs, _bulk writer
 dotnet/tests/LogShip.Tests/ xUnit; parity fixtures with the Python collector's output
 dotnet/tools/               parity.sh, e2e.sh, python_docs.py, fake_opensearch.py
+dotnet/Dockerfile           ingest and agent images (one build, two targets)
+api/Dockerfile              FastAPI viewer image
+deploy/helm/cassandra-logs/ Helm chart: agent DaemonSet, ingest, OpenSearch, API, helm test
+deploy/kind/up.sh           local kind cluster, one worker per Cassandra node's logs
+deploy/smoke.sh             end-to-end checks of the Helm release
 ```
