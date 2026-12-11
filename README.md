@@ -107,6 +107,20 @@ On 2026-12-10 the same check ran against the real compose OpenSearch 2.19.1
 | SIGTERM to the agent | offsets saved for all 6 files, exit code 0 |
 | Second run with an empty agent state, same OpenSearch | all 13,745 events re-sent, `_count` still 13,745: stable ids, no duplicates |
 
+On 2026-12-11 the C# path ran on Kubernetes: a local kind cluster (Kubernetes
+1.37, one control plane and three workers, one Cassandra node's logs per
+worker) with the Helm chart installed by `deploy/smoke.sh`, output in
+[`runs/15-kubernetes-kind.txt`](runs/15-kubernetes-kind.txt):
+
+| What | Result |
+|---|---|
+| Agent DaemonSet | one pod on each of the 3 workers, none on the control plane |
+| Events from the 3 workers' logs in OpenSearch | 13,745 of 13,745; by node 3,336 / 4,131 / 6,278 through the API inside the cluster |
+| OpenSearch `index_total` after the first delivery | 13,745: every event indexed once |
+| `kubectl rollout restart` of all agents | `index_total` still 13,745: new pods resumed from saved offsets, re-sent nothing |
+| OpenSearch scaled to 0 | ready ingest pods 0 of 2 through the gRPC health probe, no restarts; 2 of 2 again after it returned, `_count` still 13,745 |
+| `helm test` | Succeeded |
+
 ## 🧰 Requirements
 
 - Docker with **about 6 GB RAM for the VM**. Each Cassandra node runs with a

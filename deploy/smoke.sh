@@ -17,9 +17,12 @@ expected="${EXPECTED:?set EXPECTED to the number of events in the mounted logs}"
 images=(logship-ingest:dev logship-agent:dev logviewer-api:dev)
 # The kind nodes pull OpenSearch from Docker Hub themselves: `kind load` of a multi-platform image
 # fails with Docker's containerd image store ("content digest ... not found"). On a slow link, set
-# LOAD_OPENSEARCH=1 to copy a locally pulled single-platform image into the nodes instead.
+# LOAD_OPENSEARCH=1 to load a single-platform copy of the local image (a one-line build) instead.
+helm_args=()
 if [ "${LOAD_OPENSEARCH:-0}" = 1 ]; then
-  images+=(opensearchproject/opensearch:2.19.1)
+  echo "FROM opensearchproject/opensearch:2.19.1" | docker build -q -t opensearch-local:2.19.1 - > /dev/null
+  images+=(opensearch-local:2.19.1)
+  helm_args+=(--set opensearch.image=opensearch-local:2.19.1)
 fi
 
 if [ "${BUILD:-1}" = 1 ]; then
@@ -56,7 +59,7 @@ ready_ingest() {
 }
 
 echo "== 1. install the chart, wait for every event"
-helm upgrade --install "$release" "$root/deploy/helm/cassandra-logs" --wait --timeout 10m > /dev/null
+helm upgrade --install "$release" "$root/deploy/helm/cassandra-logs" ${helm_args[@]+"${helm_args[@]}"} --wait --timeout 10m > /dev/null
 kubectl get pods -o wide -l app.kubernetes.io/name=agent --no-headers | awk '{print "agent pod " $1 " on " $7}'
 wait_for_count "$expected"
 echo "documents: $(doc_count) of $expected expected"
