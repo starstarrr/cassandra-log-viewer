@@ -202,6 +202,7 @@ Cassandra node's log directory at `/var/log/cassandra/<node>`.
 ```bash
 deploy/kind/up.sh                  # 1 control plane + 3 workers, logs/node1..3 mounted on the workers
 EXPECTED=13745 deploy/smoke.sh     # build images, load them into kind, helm install, run the checks
+                                   # (LOAD_OPENSEARCH=1 copies a local OpenSearch image in, for slow links)
 kubectl port-forward svc/logs-api 8000:8000      # the same filter page, now inside the cluster
 kind delete cluster --name logship
 ```

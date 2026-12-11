@@ -14,13 +14,18 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cluster="${CLUSTER:-logship}"
 release="${RELEASE:-logs}"
 expected="${EXPECTED:?set EXPECTED to the number of events in the mounted logs}"
-images=(logship-ingest:dev logship-agent:dev logviewer-api:dev opensearchproject/opensearch:2.19.1)
+images=(logship-ingest:dev logship-agent:dev logviewer-api:dev)
+# The kind nodes pull OpenSearch from Docker Hub themselves: `kind load` of a multi-platform image
+# fails with Docker's containerd image store ("content digest ... not found"). On a slow link, set
+# LOAD_OPENSEARCH=1 to copy a locally pulled single-platform image into the nodes instead.
+if [ "${LOAD_OPENSEARCH:-0}" = 1 ]; then
+  images+=(opensearchproject/opensearch:2.19.1)
+fi
 
 if [ "${BUILD:-1}" = 1 ]; then
   docker build -q -f "$root/dotnet/Dockerfile" --target ingest -t logship-ingest:dev "$root" > /dev/null
   docker build -q -f "$root/dotnet/Dockerfile" --target agent -t logship-agent:dev "$root" > /dev/null
   docker build -q -f "$root/api/Dockerfile" -t logviewer-api:dev "$root" > /dev/null
-  docker image inspect opensearchproject/opensearch:2.19.1 > /dev/null 2>&1 || docker pull -q opensearchproject/opensearch:2.19.1
 fi
 for image in "${images[@]}"; do
   kind load docker-image --name "$cluster" "$image" > /dev/null
