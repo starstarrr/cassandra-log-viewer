@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cassandra log viewer · live demo</title>
+<meta name="description" content="Filter 13,745 real log events from a three-node Apache Cassandra lab cluster by node, level, time and text.">
+<style>
+  :root { --bg:#fafafa; --fg:#1d1d1f; --muted:#6b6b70; --line:#e2e2e6; --warn:#a15c00; --err:#b3261e; --card:#fff; --accent:#1265c4; --chip:#eef2f8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16161a; --fg:#e8e8ec; --muted:#9a9aa3; --line:#2c2c33; --warn:#f0a840; --err:#ff7a70; --card:#1e1e24; --accent:#6aa8ff; --chip:#262a33; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  a { color:var(--accent); }
+  header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0; }
+  #health { color:var(--muted); font-size:12px; }
+  .about { padding:10px 16px 0; color:var(--muted); font-size:13px; max-width:980px; }
+  .about p { margin:0 0 6px; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; padding:8px 16px 0; align-items:center; font-size:12px; color:var(--muted); }
+  .presets button { background:var(--chip); border-color:transparent; font-size:12px; padding:3px 10px; border-radius:999px; }
+  form { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; align-items:end; }
+  label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:2px; }
+  input, select, button { font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); }
+  input[name=q] { width:260px; }
+  button { cursor:pointer; }
+  #summary { padding:0 16px 8px; color:var(--muted); font-size:12px; }
+  .wrap { overflow-x:auto; padding:0 16px 24px; }
+  table { border-collapse:collapse; width:100%; background:var(--card); }
+  th, td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
+  td.t { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td.m { font-family:ui-monospace, Menlo, monospace; font-size:12px; word-break:break-word; }
+  tr.WARN td.l { color:var(--warn); font-weight:600; }
+  tr.ERROR td.l { color:var(--err); font-weight:600; }
+  details pre { white-space:pre-wrap; margin:4px 0 0; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cassandra log viewer</h1>
+  <span id="health">loading 13,745 events…</span>
+  <a href="https://github.com/starstarrr/cassandra-log-viewer" style="margin-left:auto;font-size:12px">Source on GitHub</a>
+</header>
+<div class="about">
+  <p>Real logs from a three-node Apache Cassandra 5.0 lab cluster, recorded on 2026-11-10 while a script crashed a node,
+  broke quorum and piled up tombstones on purpose. This static demo filters a snapshot of those events in your browser;
+  the full project ships the same events to OpenSearch through a Python collector or a C# gRPC pipeline on Kubernetes,
+  and this page queries them through FastAPI.</p>
+</div>
+<div class="presets">Try:
+  <button type="button" data-q="is now DOWN" data-min_level="">A node goes down</button>
+  <button type="button" data-q="Cannot achieve consistency" data-min_level="">Lost quorum</button>
+  <button type="button" data-q="tombstones" data-min_level="ERROR">Tombstone overload</button>
+  <button type="button" data-q="" data-min_level="WARN">All warnings and errors</button>
+</div>
+<form id="f">
+  <label>Node<select name="node"><option value="">all</option><option>node1</option><option>node2</option><option>node3</option></select></label>
+  <label>Min level<select name="min_level"><option value="">any</option><option>DEBUG</option><option selected>INFO</option><option>WARN</option><option>ERROR</option></select></label>
+  <label>Since (UTC)<input type="datetime-local" name="since" step="1"></label>
+  <label>Until (UTC)<input type="datetime-local" name="until" step="1"></label>
+  <label>Logger<input name="logger" placeholder="Gossiper"></label>
+  <label>Text<input name="q" placeholder='tombstone  or  "is now DOWN"'></label>
+  <label>Rows<select name="size"><option>50</option><option selected>100</option><option>500</option></select></label>
+  <button>Search</button>
+</form>
+<div id="summary"></div>
+<div class="wrap"><table>
+  <thead><tr><th>Time (UTC)</th><th>Node</th><th>Level</th><th>Logger</th><th>Thread</th><th>Message</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<script>
+const f = document.getElementById('f');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const LEVELS = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR'];
+let data = null, text = null;  // events, and their lower-cased searchable text
+
+// Same rules as the API's text search: words must all appear, "quoted phrases" stay
+// together, -word excludes, word* is a prefix. Matching here is case-insensitive "contains".
+function parseQuery(q) {
+  const terms = [];
+  for (const m of q.matchAll(/(-?)"([^"]+)"|(-?)(\S+)/g)) {
+    const neg = (m[1] || m[3]) === '-';
+    const word = (m[2] ?? m[4]).replace(/\*$/, '').toLowerCase();
+    if (word) terms.push({ word, neg });
+  }
+  return terms;
+}
+
+function search(p) {
+  const node = p.get('node'), logger = (p.get('logger') || '').toLowerCase();
+  const minLevel = p.get('min_level'), levels = minLevel ? new Set(LEVELS.slice(LEVELS.indexOf(minLevel))) : null;
+  const since = p.get('since') ? Date.parse(p.get('since')) : -Infinity;
+  const until = p.get('until') ? Date.parse(p.get('until')) : Infinity;
+  const terms = parseQuery(p.get('q') || '');
+  const hits = [];
+  for (let i = data.events.length - 1; i >= 0; i--) {  // stored oldest first, shown newest first
+    const e = data.events[i];
+    if (node && data.nodes[e[1]] !== node) continue;
+    if (levels && !levels.has(data.levels[e[2]])) continue;
+    if (logger && data.loggers[e[3]].toLowerCase() !== logger) continue;
+    if (e[0] < since || e[0] > until) continue;
+    if (terms.length && !terms.every(t => text[i].includes(t.word) !== t.neg)) continue;
+    hits.push(e);
+  }
+  return hits;
+}
+
+function params() {
+  const p = new URLSearchParams();
+  for (const [k, v] of new FormData(f)) {
+    if (!v && k !== 'min_level') continue;  // keep min_level= so "any" survives a shared link
+    p.set(k, (k === 'since' || k === 'until') ? v + 'Z' : v);  // inputs are treated as UTC
+  }
+  return p;
+}
+
+function render() {
+  const p = params();
+  history.replaceState(null, '', '?' + p);
+  const t0 = performance.now();
+  const hits = search(p);
+  const took = Math.max(1, Math.round(performance.now() - t0));
+  const count = (idx, names) => {
+    const c = {};
+    for (const e of hits) c[names[e[idx]]] = (c[names[e[idx]]] || 0) + 1;
+    return c;
+  };
+  const byLevel = count(2, data.levels), ordered = {};
+  for (const lv of LEVELS) if (byLevel[lv]) ordered[lv] = byLevel[lv];
+  const part = o => Object.entries(o).map(([k, v]) => `${k} ${v.toLocaleString()}`).join(' · ') || 'none';
+  document.getElementById('summary').textContent =
+    `${hits.length.toLocaleString()} matches in ${took} ms — by node: ${part(count(1, data.nodes))} — by level: ${part(ordered)}`;
+  const size = Number(p.get('size') || 100);
+  document.getElementById('rows').innerHTML = hits.slice(0, size).map(e => `
+    <tr class="${esc(data.levels[e[2]])}">
+      <td class="t">${esc(new Date(e[0]).toISOString().replace('T', ' ').replace('Z', ''))}</td>
+      <td>${esc(data.nodes[e[1]])}</td><td class="l">${esc(data.levels[e[2]])}</td>
+      <td>${esc(data.loggers[e[3]])}</td><td>${esc(data.threads[e[4]])}</td>
+      <td class="m">${esc(e[6])}${e[8] ? `<details><summary>${esc(e[7])}</summary><pre>${esc(e[8])}</pre></details>` : ''}</td>
+    </tr>`).join('');
+}
+
+// Restore filters from the URL so a search can be shared as a link.
+for (const [k, v] of new URLSearchParams(location.search)) {
+  if (f.elements[k]) f.elements[k].value = (k === 'since' || k === 'until') ? v.replace(/Z$/, '') : v;
+}
+f.addEventListener('submit', e => { e.preventDefault(); render(); });
+for (const b of document.querySelectorAll('.presets button')) {
+  b.addEventListener('click', () => {
+    f.reset();
+    f.elements.q.value = b.dataset.q;
+    f.elements.min_level.value = b.dataset.min_level;
+    render();
+  });
+}
+
+fetch('data/logs.json').then(r => r.json()).then(d => {
+  data = d;
+  text = d.events.map(e => `${e[6]}\n${e[7] ?? ''}\n${e[8] ?? ''}`.toLowerCase());
+  const first = new Date(d.events[0][0]).toISOString().slice(0, 16).replace('T', ' ');
+  const last = new Date(d.events.at(-1)[0]).toISOString().slice(11, 16);
+  document.getElementById('health').textContent =
+    `static snapshot · ${d.events.length.toLocaleString()} events · ${first}–${last} UTC`;
+  render();
+}).catch(err => {
+  document.getElementById('health').textContent = 'could not load the log snapshot: ' + err;
+});
+</script>
+</body>
+</html>
