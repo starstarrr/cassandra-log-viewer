@@ -23,6 +23,8 @@ It produces the same documents as the Python collector, field for field
 
 ### 🎬 Demo
 
+**[▶ Try the log viewer in your browser](https://starstarrr.github.io/cassandra-log-viewer/)**: all 13,745 events from the lab run, filtered client-side, no install. It is a static snapshot of the same page; the real one queries OpenSearch through FastAPI.
+
 ![Demo: crash a node, find it in the logs, watch it recover](docs/demo.gif)
 
 40-second demo, also as [MP4](docs/demo.mp4). Every frame is from one real run
@@ -342,6 +344,8 @@ collector/main.py           poll loop
 api/app.py, api/query.py    FastAPI endpoints + query builder
 api/static/index.html       filter page
 scripts/trouble.sh          break the cluster on purpose
+scripts/export_demo_data.py lab logs to demo/data/logs.json for the static demo
+demo/                       static log viewer published to GitHub Pages
 tests/                      pytest; fixtures/real_lines.log copied from this cluster
 runs/                       raw outputs of every run quoted in the docs
 dotnet/protos/              logship.proto: the gRPC service and Protobuf messages
