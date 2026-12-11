@@ -1,0 +1,88 @@
+{{- $name := printf "%s-opensearch" (include "cl.fullname" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "cl.selector" (dict "root" . "name" "opensearch") | nindent 4 }}
+  ports:
+    - name: http
+      port: 9200
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}-headless
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "cl.selector" (dict "root" . "name" "opensearch") | nindent 4 }}
+  ports:
+    - name: http
+      port: 9200
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ $name }}-headless
+  replicas: 1
+  selector:
+    matchLabels: {{- include "cl.selector" (dict "root" . "name" "opensearch") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cl.labels" . | nindent 8 }}
+        {{- include "cl.selector" (dict "root" . "name" "opensearch") | nindent 8 }}
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: opensearch
+          image: {{ .Values.opensearch.image }}
+          env:
+            - { name: discovery.type, value: single-node }
+            - { name: OPENSEARCH_JAVA_OPTS, value: {{ .Values.opensearch.javaOpts | quote }} }
+            # Lab only: security plugin off. The service is ClusterIP, so only pods in the cluster reach it.
+            - { name: DISABLE_SECURITY_PLUGIN, value: "true" }
+            - { name: DISABLE_INSTALL_DEMO_CONFIG, value: "true" }
+            # niofs instead of mmap, so nodes need no vm.max_map_count change.
+            - { name: node.store.allow_mmap, value: "false" }
+          ports:
+            - { name: http, containerPort: 9200 }
+          readinessProbe:
+            httpGet:
+              path: "/_cluster/health?local=true"
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          resources: {{- toYaml .Values.opensearch.resources | nindent 12 }}
+          securityContext: {{- include "cl.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /usr/share/opensearch/data }
+      {{- if not .Values.opensearch.persistence.enabled }}
+      volumes:
+        - name: data
+          emptyDir: {}
+      {{- end }}
+  {{- if .Values.opensearch.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with .Values.opensearch.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.opensearch.persistence.size }}
+  {{- end }}

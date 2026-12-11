@@ -1,0 +1,10 @@
+Log pipeline "{{ .Release.Name }}" is installed.
+
+  Agent DaemonSet reads {{ .Values.agent.hostLogsPath }}/<node>/*.log on every schedulable node.
+
+Open the log viewer:
+  kubectl port-forward svc/{{ include "cl.fullname" . }}-api {{ .Values.api.port }}:{{ .Values.api.port }}
+  open http://localhost:{{ .Values.api.port }}
+
+Check the stored documents:
+  helm test {{ .Release.Name }} --logs

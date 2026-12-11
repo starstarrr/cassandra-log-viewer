@@ -1,0 +1,71 @@
+{{- $name := printf "%s-ingest" (include "cl.fullname" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "cl.selector" (dict "root" . "name" "ingest") | nindent 4 }}
+  ports:
+    - name: grpc
+      port: {{ .Values.ingest.port }}
+      appProtocol: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.ingest.replicas }}
+  selector:
+    matchLabels: {{- include "cl.selector" (dict "root" . "name" "ingest") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "cl.labels" . | nindent 8 }}
+        {{- include "cl.selector" (dict "root" . "name" "ingest") | nindent 8 }}
+    spec:
+      # Spread replicas over nodes so losing one node keeps ingest up.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "cl.selector" (dict "root" . "name" "ingest") | nindent 14 }}
+      containers:
+        - name: ingest
+          image: {{ .Values.ingest.image }}
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: Ingest__OpenSearchUrl, value: {{ include "cl.opensearchUrl" . | quote }} }
+            - { name: Ingest__MaxEventsPerBatch, value: {{ .Values.ingest.maxEventsPerBatch | quote }} }
+          ports:
+            - { name: grpc, containerPort: {{ .Values.ingest.port }} }
+          # Ready only while OpenSearch is usable (grpc.health.v1, checks /_cluster/health).
+          readinessProbe:
+            grpc: { port: {{ .Values.ingest.port }} }
+            periodSeconds: 5
+            timeoutSeconds: 4
+          # Alive as long as the process accepts connections: an OpenSearch outage must not restart it.
+          livenessProbe:
+            tcpSocket: { port: grpc }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources: {{- toYaml .Values.ingest.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1654   # APP_UID of the .NET images
+            {{- include "cl.containerSecurity" . | nindent 12 }}
+{{- if gt (int .Values.ingest.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "cl.labels" . | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {{- include "cl.selector" (dict "root" . "name" "ingest") | nindent 6 }}
+{{- end }}

@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+**/__pycache__
+.pytest_cache
+logs
+runs
+docs
+deploy
+dotnet/**/bin
+dotnet/**/obj
+dotnet/tests
+.collector-state.json
+.agent-state.json

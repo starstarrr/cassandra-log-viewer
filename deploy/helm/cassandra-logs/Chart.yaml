@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cassandra-logs
+description: Log pipeline for a Cassandra cluster on Kubernetes - C# agent DaemonSet, gRPC ingest service, OpenSearch and the FastAPI viewer
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

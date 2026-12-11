@@ -1,0 +1,33 @@
+# deploy/smoke.sh on a local kind cluster, 2026-12-11, MacBook Air M2 8 GB, Colima 4 CPU / 6 GB
+# kind v0.33.0, Kubernetes v1.37.0, Helm v4.3.3, 1 control plane + 3 workers
+# EXPECTED=13745 LOAD_OPENSEARCH=1 BUILD=0 deploy/smoke.sh   (lab logs: logs/node1..3 mounted on the workers)
+
+== 1. install the chart, wait for every event
+agent pod logs-agent-kvjv4 on logship-worker2
+agent pod logs-agent-lcqfg on logship-worker
+agent pod logs-agent-lrzlg on logship-worker3
+documents: 13745 of 13745 expected
+== 2. helm test
+Phase:          Succeeded
+documents: 13745 (need 1)
+== 3. restart every agent: resume from saved offsets, re-send nothing
+index operations before restart: 13745, after: 13745
+documents: 13745
+== 4. OpenSearch outage: ingest turns not ready, then recovers
+ready ingest pods while OpenSearch is down: 0 of 2
+ready ingest pods after recovery: 2 of 2
+documents after recovery: 13745
+== 5. log viewer API inside the cluster
+api summary by node: {'node3': 6278, 'node2': 4131, 'node1': 3336}
+== all checks passed
+exit 0
+
+# kubectl get pods -o wide after the run
+NAME                         READY  STATUS   RESTARTS  NODE
+logs-agent-2b5xl             1/1    Running  0         logship-worker
+logs-agent-7ksjh             1/1    Running  0         logship-worker2
+logs-agent-f4gsq             1/1    Running  0         logship-worker3
+logs-api-5f657d8-cb9n9       1/1    Running  0         logship-worker
+logs-ingest-9b8d9bd44-9hnc4  1/1    Running  0         logship-worker2
+logs-ingest-9b8d9bd44-fq6ww  1/1    Running  0         logship-worker3
+logs-opensearch-0            1/1    Running  0         logship-worker
